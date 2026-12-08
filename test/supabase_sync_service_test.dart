@@ -1,0 +1,130 @@
+import 'dart:convert';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:sesli_defter/config/app_config.dart';
+import 'package:sesli_defter/models/ledger_entry.dart';
+import 'package:sesli_defter/services/local_db_service.dart';
+import 'package:sesli_defter/services/supabase_sync_service.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+void main() {
+  sqfliteFfiInit();
+
+  const config = AppConfig(
+    supabaseUrl: 'https://example.supabase.co',
+    supabasePublishableKey: 'sb_publishable_test_key',
+    evrenApiBaseUrl: 'https://evren-llmapi.ssyz.org.tr/v1',
+    evrenApiKey: '',
+    evrenModel: 'gemma-4-31b',
+  );
+
+  late LocalDbService db;
+
+  setUp(() async {
+    db = LocalDbService(
+      databaseFactoryOverride: databaseFactoryFfi,
+      inMemory: true,
+    );
+    await db.init();
+  });
+
+  tearDown(() async {
+    await db.close();
+  });
+
+  test('pushes pending local entries and pulls newer remote entries', () async {
+    final now = DateTime.utc(2026, 12, 8, 10, 0);
+    final localEntry = LedgerEntry(
+      id: '11111111-1111-4111-8111-111111111111',
+      type: EntryType.receivable,
+      amount: 6000,
+      personName: 'Mehmet',
+      personKey: 'mehmet',
+      note: 'Çalıştım',
+      entryDate: now,
+      createdAt: now,
+      updatedAt: now,
+      syncStatus: SyncStatus.pending,
+    );
+    await db.upsertEntry(localEntry);
+
+    var postedCount = 0;
+    final mockClient = MockClient((request) async {
+      if (request.method == 'POST' &&
+          request.url.path.endsWith('/rest/v1/ledger_entries')) {
+        postedCount++;
+        return http.Response('[]', 201);
+      }
+      if (request.method == 'GET' &&
+          request.url.path.endsWith('/rest/v1/ledger_entries')) {
+        return http.Response(
+          jsonEncode([
+            {
+              'id': '22222222-2222-4222-8222-222222222222',
+              'type': 'income',
+              'amount': 2000,
+              'person_name': 'Mehmet',
+              'person_key': 'mehmet',
+              'note': 'Tahsilat',
+              'raw_transcript': null,
+              'entry_date': '2026-12-08T11:00:00Z',
+              'created_at': '2026-12-08T11:00:00Z',
+              'updated_at': '2026-12-08T11:00:00Z',
+              'is_deleted': false,
+            }
+          ]),
+          200,
+        );
+      }
+      return http.Response('[]', 200);
+    });
+
+    final sync = SupabaseSyncService(
+      config: config,
+      localDb: db,
+      httpClient: mockClient,
+    );
+
+    final result = await sync.syncNow();
+    expect(result.succeeded, isTrue);
+    expect(postedCount, 1);
+    expect(result.pushedCount, 1);
+    expect(result.pulledCount, 1);
+    expect(await db.getPendingEntries(), isEmpty);
+
+    final all = await db.getAllEntries();
+    expect(all, hasLength(2));
+  });
+
+  test('keeps pending entries safely when remote returns 500', () async {
+    final now = DateTime.utc(2026, 12, 8, 10, 0);
+    await db.upsertEntry(
+      LedgerEntry(
+        id: '33333333-3333-4333-8333-333333333333',
+        type: EntryType.expense,
+        amount: 450,
+        note: 'Boya aldım',
+        entryDate: now,
+        createdAt: now,
+        updatedAt: now,
+        syncStatus: SyncStatus.pending,
+      ),
+    );
+
+    final mockClient = MockClient(
+      (_) async => http.Response('{"error":"server down"}', 500),
+    );
+
+    final sync = SupabaseSyncService(
+      config: config,
+      localDb: db,
+      httpClient: mockClient,
+    );
+
+    final result = await sync.syncNow();
+    expect(result.succeeded, isFalse);
+    expect(await db.getPendingEntries(), hasLength(1));
+  });
+}
