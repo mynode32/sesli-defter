@@ -79,18 +79,35 @@ class SupabaseSyncService {
             )
             .timeout(const Duration(seconds: 12));
 
-        if (resp.statusCode < 200 || resp.statusCode >= 300) {
+        if (resp.statusCode >= 200 && resp.statusCode < 300) {
+          for (final entry in pending) {
+            await localDb.markSyncedIfUnchanged(entry.id, entry.updatedAt);
+            pushed++;
+          }
+        } else if (resp.statusCode >= 400 &&
+            resp.statusCode < 500 &&
+            pending.length > 1) {
+          // Avoid one bad row poisoning the entire batch: retry row-by-row
+          for (final entry in pending) {
+            final singleResp = await _http
+                .post(
+                  uri,
+                  headers: _headers(upsert: true),
+                  body: jsonEncode([entry.toRemoteJson()]),
+                )
+                .timeout(const Duration(seconds: 10));
+            if (singleResp.statusCode >= 200 && singleResp.statusCode < 300) {
+              await localDb.markSyncedIfUnchanged(entry.id, entry.updatedAt);
+              pushed++;
+            }
+          }
+        } else {
           return SyncResult(
             pushedCount: 0,
             pulledCount: 0,
             succeeded: false,
             errorMessage: 'Gönderme hatası (${resp.statusCode})',
           );
-        }
-
-        for (final entry in pending) {
-          await localDb.markSynced(entry.id);
-          pushed++;
         }
       }
 

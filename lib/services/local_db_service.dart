@@ -133,6 +133,18 @@ class LocalDbService {
     );
   }
 
+  Future<void> markSyncedIfUnchanged(
+    String id,
+    DateTime expectedUpdatedAt,
+  ) async {
+    await _database.update(
+      'ledger_entries',
+      {'sync_status': SyncStatus.synced.dbValue},
+      where: 'id = ? AND updated_at = ?',
+      whereArgs: [id, expectedUpdatedAt.toUtc().toIso8601String()],
+    );
+  }
+
   Future<MonthlySummary?> getSummary(String monthKey) async {
     final rows = await _database.query(
       'monthly_summaries',

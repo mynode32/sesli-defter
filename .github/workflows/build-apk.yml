@@ -38,6 +38,13 @@ jobs:
       - name: Run unit and widget tests
         run: flutter test
 
+      - name: Verify required build secrets
+        run: |
+          if [ -z "${{ secrets.SUPABASE_URL }}" ] || [ -z "${{ secrets.SUPABASE_PUBLISHABLE_KEY }}" ] || [ -z "${{ secrets.EVREN_API_KEY }}" ]; then
+            echo "Missing required GitHub Secrets (SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, EVREN_API_KEY)."
+            exit 1
+          fi
+
       - name: Build Android Release APK
         run: |
           flutter build apk --release \
@@ -50,14 +57,16 @@ jobs:
       - name: Prepare APK artifact
         run: |
           mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk dist/sesli-defter-v1.0.0.apk
-          ls -lh dist/sesli-defter-v1.0.0.apk
+          APK_NAME="sesli-defter-${GITHUB_REF_NAME}.apk"
+          echo "APK_NAME=${APK_NAME}" >> "$GITHUB_ENV"
+          cp build/app/outputs/flutter-apk/app-release.apk "dist/${APK_NAME}"
+          ls -lh "dist/${APK_NAME}"
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: sesli-defter-apk
-          path: dist/sesli-defter-v1.0.0.apk
+          path: dist/${{ env.APK_NAME }}
           retention-days: 90
 
       - name: Publish GitHub Release on tag
@@ -71,4 +80,4 @@ jobs:
             - Kişi bazlı otomatik alacak-verecek takibi
             - Offline SQLite + Supabase otomatik bulut yedekleme
             - Evren AI aylık özet + sesli dinleme (TTS)
-          files: dist/sesli-defter-v1.0.0.apk
+          files: dist/${{ env.APK_NAME }}

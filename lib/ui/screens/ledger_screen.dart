@@ -245,12 +245,20 @@ class LedgerScreen extends StatelessWidget {
                   onPressed: () => controller.shiftMonth(-1),
                   icon: const Icon(Icons.chevron_left_rounded, size: 28),
                 ),
-                Text(
-                  _formatMonthTitle(controller.selectedMonth),
-                  style: const TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w800,
-                    color: AppTheme.textPrimary,
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        _formatMonthTitle(controller.selectedMonth),
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w800,
+                          color: AppTheme.textPrimary,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
                 IconButton.outlined(
@@ -348,21 +356,31 @@ class LedgerScreen extends StatelessWidget {
                   flex: 3,
                   child: SizedBox(
                     height: 72,
-                    child: FilledButton.icon(
+                    child: FilledButton(
                       key: const Key('voice_record_button'),
                       style: FilledButton.styleFrom(
                         backgroundColor: AppTheme.primaryGreen,
+                        padding: const EdgeInsets.symmetric(horizontal: 14),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(20),
                         ),
                       ),
                       onPressed: () => _startVoiceFlow(context),
-                      icon: const Icon(Icons.mic_rounded, size: 30),
-                      label: const Text(
-                        'Söyle, Kaydedeyim',
-                        style: TextStyle(
-                          fontSize: 19,
-                          fontWeight: FontWeight.w800,
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.mic_rounded, size: 28),
+                            SizedBox(width: 8),
+                            Text(
+                              'Söyle, Kaydedeyim',
+                              style: TextStyle(
+                                fontSize: 19,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -374,25 +392,28 @@ class LedgerScreen extends StatelessWidget {
                   child: OutlinedButton(
                     key: const Key('manual_add_button'),
                     style: OutlinedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(20),
                       ),
                     ),
                     onPressed: () => _startManualFlow(context),
-                    child: const Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.edit_outlined, size: 22),
-                        SizedBox(height: 2),
-                        Text(
-                          'Elle Yaz',
-                          style: TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w700,
+                    child: const FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(Icons.edit_outlined, size: 22),
+                          SizedBox(height: 2),
+                          Text(
+                            'Elle Yaz',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),

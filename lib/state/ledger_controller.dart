@@ -26,6 +26,7 @@ class LedgerController extends ChangeNotifier {
   String _selectedMonth;
   bool _isLoading = true;
   bool _isSyncing = false;
+  bool _syncQueued = false;
   int _pendingSyncCount = 0;
   bool _lastSyncOk = true;
 
@@ -59,11 +60,15 @@ class LedgerController extends ChangeNotifier {
     _isLoading = true;
     notifyListeners();
 
-    await localDb.init();
-    await _reloadLocalState();
-
-    _isLoading = false;
-    notifyListeners();
+    try {
+      await localDb.init();
+      await _reloadLocalState();
+    } catch (_) {
+      // Prevent permanent loading spinner if storage fails to initialize
+    } finally {
+      _isLoading = false;
+      notifyListeners();
+    }
 
     // Sync quietly in the background without blocking UI
     await syncNow();
@@ -159,6 +164,7 @@ class LedgerController extends ChangeNotifier {
 
   Future<SyncResult> syncNow() async {
     if (_isSyncing) {
+      _syncQueued = true;
       return const SyncResult(
         pushedCount: 0,
         pulledCount: 0,
@@ -169,19 +175,28 @@ class LedgerController extends ChangeNotifier {
     _isSyncing = true;
     notifyListeners();
 
-    final result = await syncService.syncNow();
-    _lastSyncOk = result.succeeded;
-    await _reloadLocalState();
-
-    _isSyncing = false;
-    notifyListeners();
+    late SyncResult result;
+    try {
+      do {
+        _syncQueued = false;
+        result = await syncService.syncNow();
+        _lastSyncOk = result.succeeded;
+        await _reloadLocalState();
+      } while (_syncQueued && result.succeeded);
+    } finally {
+      _isSyncing = false;
+      notifyListeners();
+    }
     return result;
   }
 
   Future<MonthlySummary> loadOrGenerateSummary({
     bool forceRefresh = false,
   }) async {
-    if (!forceRefresh && _currentSummary != null) {
+    final targetMonth = _selectedMonth;
+    if (!forceRefresh &&
+        _currentSummary != null &&
+        _currentSummary!.monthKey == targetMonth) {
       return _currentSummary!;
     }
 
@@ -190,16 +205,22 @@ class LedgerController extends ChangeNotifier {
 
     try {
       final generated = await summaryService.generateMonthlySummary(
-        monthKey: _selectedMonth,
+        monthKey: targetMonth,
         allEntries: _allEntries,
       );
       await localDb.saveSummary(generated);
-      _currentSummary = generated;
+      if (_selectedMonth == targetMonth) {
+        _currentSummary = generated;
+      }
       // Push to Supabase quietly in background
       syncService.pushSummary(generated);
       return generated;
     } finally {
-      _isLoadingSummary = false;
+      if (_selectedMonth == targetMonth) {
+        _isLoadingSummary = false;
+      } else {
+        _isLoadingSummary = false;
+      }
       notifyListeners();
     }
   }

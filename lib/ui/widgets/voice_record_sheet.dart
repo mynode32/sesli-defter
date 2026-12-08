@@ -145,7 +145,20 @@ class _VoiceRecordSheetState extends State<VoiceRecordSheet>
                 return Transform.scale(scale: scale, child: child);
               },
               child: GestureDetector(
-                onTap: _isListening ? _finishWithTranscript : _beginListening,
+                onTap: () async {
+                  if (_isListening) {
+                    if (_transcript.trim().isNotEmpty) {
+                      await _finishWithTranscript();
+                    } else {
+                      await widget.voiceEngine.stopListening();
+                      if (mounted) {
+                        setState(() => _isListening = false);
+                      }
+                    }
+                  } else {
+                    await _beginListening();
+                  }
+                },
                 child: Container(
                   width: 104,
                   height: 104,

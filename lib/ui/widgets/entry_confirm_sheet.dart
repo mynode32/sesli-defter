@@ -123,7 +123,7 @@ class _EntryConfirmSheetState extends State<EntryConfirmSheet> {
 
   void _submit() {
     final amount = _parseAmountInput(_amountController.text);
-    if (amount == null || amount <= 0) {
+    if (amount == null || !amount.isFinite || amount <= 0 || amount >= 1e9) {
       setState(() {
         _validationError = 'Lütfen geçerli bir tutar girin (ör. 6000).';
       });
@@ -175,6 +175,55 @@ class _EntryConfirmSheetState extends State<EntryConfirmSheet> {
         ),
       );
     }
+  }
+
+  Widget _buildTypePill(EntryType type) {
+    final selected = _selectedType == type;
+    final color = AppTheme.colorForType(type);
+    final bg = AppTheme.bgForType(type);
+    return InkWell(
+      key: Key('type_chip_${type.dbValue}'),
+      onTap: () => setState(() => _selectedType = type),
+      borderRadius: BorderRadius.circular(14),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        constraints: const BoxConstraints(minHeight: 56),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        decoration: BoxDecoration(
+          color: selected ? color : bg,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? color : color.withValues(alpha: 0.35),
+            width: selected ? 2 : 1.2,
+          ),
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              AppTheme.iconForType(type),
+              color: selected ? Colors.white : color,
+              size: 20,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  type.label,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: selected ? Colors.white : color,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -245,58 +294,24 @@ class _EntryConfirmSheetState extends State<EntryConfirmSheet> {
               ),
             ],
             const SizedBox(height: 12),
-            GridView.count(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisCount: 2,
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              childAspectRatio: 3.1,
-              children: EntryType.values.map((type) {
-                final selected = _selectedType == type;
-                final color = AppTheme.colorForType(type);
-                final bg = AppTheme.bgForType(type);
-                return InkWell(
-                  key: Key('type_chip_${type.dbValue}'),
-                  onTap: () => setState(() => _selectedType = type),
-                  borderRadius: BorderRadius.circular(14),
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 160),
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: selected ? color : bg,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: selected ? color : color.withValues(alpha: 0.35),
-                        width: selected ? 2 : 1.2,
-                      ),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(
-                          AppTheme.iconForType(type),
-                          color: selected ? Colors.white : color,
-                          size: 20,
-                        ),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            type.label,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w800,
-                              color: selected ? Colors.white : color,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                );
-              }).toList(),
+            Column(
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: _buildTypePill(EntryType.income)),
+                    const SizedBox(width: 8),
+                    Expanded(child: _buildTypePill(EntryType.expense)),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(child: _buildTypePill(EntryType.receivable)),
+                    const SizedBox(width: 8),
+                    Expanded(child: _buildTypePill(EntryType.payable)),
+                  ],
+                ),
+              ],
             ),
             const SizedBox(height: 16),
             TextField(

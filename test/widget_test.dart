@@ -65,6 +65,19 @@ class InMemoryLocalDbService extends LocalDbService {
   }
 
   @override
+  Future<void> markSyncedIfUnchanged(
+    String id,
+    DateTime expectedUpdatedAt,
+  ) async {
+    final existing = _entries[id];
+    if (existing != null &&
+        existing.updatedAt.toUtc().toIso8601String() ==
+            expectedUpdatedAt.toUtc().toIso8601String()) {
+      _entries[id] = existing.copyWith(syncStatus: SyncStatus.synced);
+    }
+  }
+
+  @override
   Future<MonthlySummary?> getSummary(String monthKey) async =>
       _summaries[monthKey];
 
@@ -220,5 +233,35 @@ void main() {
     expect(find.text('Lütfen geçerli bir tutar girin (ör. 6000).'),
         findsOneWidget);
     expect(controller.allActiveEntries, isEmpty);
+  });
+
+  testWidgets('renders cleanly without overflow at 1.5x accessibility text scale',
+      (tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+
+    final (controller, voice) = await createTestHarness();
+    await controller.addEntry(
+      type: EntryType.receivable,
+      amount: 12500,
+      personName: 'Mehmet Usta',
+      note: 'Fayans işçilik alacağı',
+      entryDate: DateTime(2026, 12, 8),
+    );
+
+    await tester.pumpWidget(
+      SesliDefterApp(controller: controller, voiceEngine: voice),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Kişiler'));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Aylık Özet'));
+    await tester.pumpAndSettle();
   });
 }

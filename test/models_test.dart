@@ -46,6 +46,25 @@ void main() {
     expect(fromRemote.syncStatus, SyncStatus.synced);
   });
 
+  test('LedgerEntry.copyWith recomputes personKey when personName changes', () {
+    final now = DateTime.utc(2026, 12, 8, 10, 30);
+    final original = LedgerEntry(
+      id: '11111111-1111-4111-8111-111111111111',
+      type: EntryType.receivable,
+      amount: 6000,
+      personName: 'Mehmet',
+      personKey: 'mehmet',
+      note: 'İş',
+      entryDate: now,
+      createdAt: now,
+      updatedAt: now,
+    );
+
+    final renamed = original.copyWith(personName: 'İsmail');
+    expect(renamed.personName, 'İsmail');
+    expect(renamed.personKey, 'ismail');
+  });
+
   test('MonthlySummary serializes cleanly', () {
     final summary = MonthlySummary(
       monthKey: '2026-12',

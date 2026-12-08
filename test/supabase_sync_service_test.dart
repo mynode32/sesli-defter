@@ -127,4 +127,45 @@ void main() {
     expect(result.succeeded, isFalse);
     expect(await db.getPendingEntries(), hasLength(1));
   });
+
+  test('does not mark an entry synced if edited locally while push is in flight',
+      () async {
+    final t1 = DateTime.utc(2026, 12, 8, 10, 0);
+    final t2 = DateTime.utc(2026, 12, 8, 10, 5);
+    final entry = LedgerEntry(
+      id: '44444444-4444-4444-8444-444444444444',
+      type: EntryType.receivable,
+      amount: 6000,
+      personName: 'Mehmet',
+      personKey: 'mehmet',
+      note: 'İlk',
+      entryDate: t1,
+      createdAt: t1,
+      updatedAt: t1,
+      syncStatus: SyncStatus.pending,
+    );
+    await db.upsertEntry(entry);
+
+    final mockClient = MockClient((request) async {
+      if (request.method == 'POST') {
+        // Simulate local edit arriving while POST is in flight
+        await db.upsertEntry(
+          entry.copyWith(amount: 7000, updatedAt: t2, syncStatus: SyncStatus.pending),
+        );
+        return http.Response('[]', 201);
+      }
+      return http.Response('[]', 200);
+    });
+
+    final sync = SupabaseSyncService(
+      config: config,
+      localDb: db,
+      httpClient: mockClient,
+    );
+
+    await sync.syncNow();
+    final stillPending = await db.getPendingEntries();
+    expect(stillPending, hasLength(1));
+    expect(stillPending.first.amount, 7000);
+  });
 }

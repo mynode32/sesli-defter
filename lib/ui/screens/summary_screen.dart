@@ -72,12 +72,20 @@ class _SummaryScreenState extends State<SummaryScreen> {
                 },
                 icon: const Icon(Icons.chevron_left_rounded, size: 28),
               ),
-              Text(
-                _formatMonthTitle(widget.controller.selectedMonth),
-                style: const TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w800,
-                  color: AppTheme.textPrimary,
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      _formatMonthTitle(widget.controller.selectedMonth),
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: AppTheme.textPrimary,
+                      ),
+                    ),
+                  ),
                 ),
               ),
               IconButton.outlined(
@@ -91,41 +99,56 @@ class _SummaryScreenState extends State<SummaryScreen> {
             ],
           ),
           const SizedBox(height: 14),
-          GridView.count(
-            shrinkWrap: true,
-            physics: const NeverScrollableScrollPhysics(),
-            crossAxisCount: 2,
-            mainAxisSpacing: 10,
-            crossAxisSpacing: 10,
-            childAspectRatio: 1.7,
-            children: [
-              _StatBox(
-                label: 'Bu Ay Aldım',
-                value: formatTurkishCurrency(stats.totalIncome),
-                color: AppTheme.incomeColor,
-                bg: AppTheme.incomeBg,
-              ),
-              _StatBox(
-                label: 'Bu Ay Verdim',
-                value: formatTurkishCurrency(stats.totalExpense),
-                color: AppTheme.expenseColor,
-                bg: AppTheme.expenseBg,
-              ),
-              _StatBox(
-                label: 'Elde Kalan Net',
-                value: formatTurkishCurrency(stats.netCash),
-                color: stats.netCash >= 0
-                    ? AppTheme.primaryGreen
-                    : AppTheme.expenseColor,
-                bg: AppTheme.surface,
-              ),
-              _StatBox(
-                label: 'Bekleyen Alacak',
-                value: formatTurkishCurrency(stats.openReceivablesTotal),
-                color: AppTheme.receivableColor,
-                bg: AppTheme.receivableBg,
-              ),
-            ],
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _StatBox(
+                    label: 'Bu Ay Aldım',
+                    value: formatTurkishCurrency(stats.totalIncome),
+                    color: AppTheme.incomeColor,
+                    bg: AppTheme.incomeBg,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _StatBox(
+                    label: 'Bu Ay Verdim',
+                    value: formatTurkishCurrency(stats.totalExpense),
+                    color: AppTheme.expenseColor,
+                    bg: AppTheme.expenseBg,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: _StatBox(
+                    label: 'Elde Kalan Net',
+                    value: formatTurkishCurrency(stats.netCash),
+                    color: stats.netCash >= 0
+                        ? AppTheme.primaryGreen
+                        : AppTheme.expenseColor,
+                    bg: AppTheme.surface,
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: _StatBox(
+                    label: 'Bekleyen Alacak',
+                    value: formatTurkishCurrency(stats.openReceivablesTotal),
+                    color: AppTheme.receivableColor,
+                    bg: AppTheme.receivableBg,
+                  ),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 20),
           Card(

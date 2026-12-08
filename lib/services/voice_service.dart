@@ -24,18 +24,18 @@ class DeviceVoiceService implements VoiceEngine {
   bool _ttsInitialized = false;
   String _turkishLocaleId = 'tr_TR';
 
-  Future<bool> _ensureSpeechReady(
-    void Function(String message) onError,
-    VoidCallback onDone,
-  ) async {
+  void Function(String message)? _activeOnError;
+  VoidCallback? _activeOnDone;
+
+  Future<bool> _ensureSpeechReady() async {
     if (_speechInitialized) return true;
     final available = await _speech.initialize(
       onError: (err) {
-        onError(_friendlySpeechError(err.errorMsg));
+        _activeOnError?.call(_friendlySpeechError(err.errorMsg));
       },
       onStatus: (status) {
         if (status == 'done' || status == 'notListening') {
-          onDone();
+          _activeOnDone?.call();
         }
       },
     );
@@ -75,7 +75,10 @@ class DeviceVoiceService implements VoiceEngine {
     required VoidCallback onDone,
   }) async {
     await stopSpeaking();
-    final ready = await _ensureSpeechReady(onError, onDone);
+    _activeOnError = onError;
+    _activeOnDone = onDone;
+
+    final ready = await _ensureSpeechReady();
     if (!ready) {
       onError('Bu telefonda sesli giriş başlatılamadı.');
       return false;
@@ -98,6 +101,8 @@ class DeviceVoiceService implements VoiceEngine {
 
   @override
   Future<void> stopListening() async {
+    _activeOnError = null;
+    _activeOnDone = null;
     if (_speech.isListening) {
       await _speech.stop();
     }
@@ -115,18 +120,22 @@ class DeviceVoiceService implements VoiceEngine {
   @override
   Future<void> speak(String text, {VoidCallback? onComplete}) async {
     if (text.trim().isEmpty) return;
-    await _ensureTtsReady();
-    _tts.setCompletionHandler(() {
+    try {
+      await _ensureTtsReady();
+      _tts.setCompletionHandler(() {
+        onComplete?.call();
+      });
+      _tts.setCancelHandler(() {
+        onComplete?.call();
+      });
+      _tts.setErrorHandler((_) {
+        onComplete?.call();
+      });
+      await _tts.stop();
+      await _tts.speak(text);
+    } catch (_) {
       onComplete?.call();
-    });
-    _tts.setCancelHandler(() {
-      onComplete?.call();
-    });
-    _tts.setErrorHandler((_) {
-      onComplete?.call();
-    });
-    await _tts.stop();
-    await _tts.speak(text);
+    }
   }
 
   @override

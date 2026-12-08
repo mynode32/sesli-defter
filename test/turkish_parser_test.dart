@@ -158,5 +158,53 @@ void main() {
       expect(res.note, isEmpty);
       expect(res.isConfident, isFalse);
     });
+
+    test('prefers currency-marked amount over trailing day/quantity counts', () {
+      final res = TurkishParser.parse(
+        "Mehmet'e 6 bin TL alacak var 3 gün çalıştım",
+      );
+      expect(res.amount, 6000);
+      expect(res.type, EntryType.receivable);
+      expect(res.personName, 'Mehmet');
+    });
+
+    test('does not treat indefinite article bir as 1 TL amount', () {
+      final res = TurkishParser.parse("Mehmet'e bir iş yaptım");
+      expect(res.amount, isNull);
+      expect(res.personName, 'Mehmet');
+    });
+
+    test('parses compound digit bin + digit yuz like 6 bin 5 yüz lira', () {
+      final res = TurkishParser.parse("Mehmet'e 6 bin 5 yüz lira alacak var");
+      expect(res.amount, 6500);
+    });
+
+    test('parses comma thousands separator like 6,000 TL', () {
+      final res = TurkishParser.parse("Mehmet'ten 6,000 TL aldım");
+      expect(res.amount, 6000);
+      expect(res.type, EntryType.income);
+    });
+
+    test('classifies explicit payment collection even when work topic mentions boya',
+        () {
+      final res =
+          TurkishParser.parse("Boya işi için Mehmet'ten 2 bin ödeme aldım");
+      expect(res.type, EntryType.income);
+      expect(res.amount, 2000);
+      expect(res.personName, 'Mehmet');
+    });
+
+    test('classifies inflected material nouns like mazotu as expense', () {
+      final res = TurkishParser.parse('Mazotu 1500 TL aldım');
+      expect(res.type, EntryType.expense);
+      expect(res.amount, 1500);
+    });
+
+    test('preserves names ending in a/e before third-person verdi', () {
+      final res = TurkishParser.parse('Mustafa 2 bin verdi');
+      expect(res.type, EntryType.income);
+      expect(res.amount, 2000);
+      expect(res.personName, 'Mustafa');
+    });
   });
 }

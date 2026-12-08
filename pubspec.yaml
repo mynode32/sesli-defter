@@ -2,7 +2,7 @@ name: sesli_defter
 description: "Sesli komutla çalışan, offline-first ve AI aylık özetli basit kişisel hesap defteri."
 publish_to: 'none'
 
-version: 1.0.0+1
+version: 1.0.1+2
 
 environment:
   sdk: ">=3.6.0 <4.0.0"
