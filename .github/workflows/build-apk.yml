@@ -1,0 +1,74 @@
+name: Build Release APK
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Install dependencies
+        run: flutter pub get
+
+      - name: Analyze Dart code
+        run: flutter analyze
+
+      - name: Run unit and widget tests
+        run: flutter test
+
+      - name: Build Android Release APK
+        run: |
+          flutter build apk --release \
+            --dart-define=SUPABASE_URL="${{ secrets.SUPABASE_URL }}" \
+            --dart-define=SUPABASE_PUBLISHABLE_KEY="${{ secrets.SUPABASE_PUBLISHABLE_KEY }}" \
+            --dart-define=EVREN_API_BASE_URL="https://evren-llmapi.ssyz.org.tr/v1" \
+            --dart-define=EVREN_API_KEY="${{ secrets.EVREN_API_KEY }}" \
+            --dart-define=EVREN_MODEL="gemma-4-31b"
+
+      - name: Prepare APK artifact
+        run: |
+          mkdir -p dist
+          cp build/app/outputs/flutter-apk/app-release.apk dist/sesli-defter-v1.0.0.apk
+          ls -lh dist/sesli-defter-v1.0.0.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sesli-defter-apk
+          path: dist/sesli-defter-v1.0.0.apk
+          retention-days: 90
+
+      - name: Publish GitHub Release on tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          name: "Sesli Defter ${{ github.ref_name }}"
+          body: |
+            Sesli Defter Android APK derlemesi.
+            - Tek dokunuşla Türkçe sesli gelir/gider/alacak/borç kaydı
+            - Kişi bazlı otomatik alacak-verecek takibi
+            - Offline SQLite + Supabase otomatik bulut yedekleme
+            - Evren AI aylık özet + sesli dinleme (TTS)
+          files: dist/sesli-defter-v1.0.0.apk
