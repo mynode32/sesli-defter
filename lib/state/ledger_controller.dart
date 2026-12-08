@@ -23,6 +23,7 @@ class LedgerController extends ChangeNotifier {
   final Uuid _uuid = const Uuid();
 
   List<LedgerEntry> _allEntries = const [];
+  String _ownerId = 'default';
   String _selectedMonth;
   bool _isLoading = true;
   bool _isSyncing = false;
@@ -62,6 +63,7 @@ class LedgerController extends ChangeNotifier {
 
     try {
       await localDb.init();
+      _ownerId = await localDb.getOrCreateOwnerId();
       await _reloadLocalState();
     } catch (_) {
       // Prevent permanent loading spinner if storage fails to initialize
@@ -111,6 +113,7 @@ class LedgerController extends ChangeNotifier {
 
     final entry = LedgerEntry(
       id: _uuid.v4(),
+      ownerId: _ownerId,
       type: type,
       amount: amount,
       personName: cleanPerson,
@@ -125,6 +128,9 @@ class LedgerController extends ChangeNotifier {
     );
 
     await localDb.upsertEntry(entry);
+    final entryMonth = BalanceCalculator.monthKeyFor(entry.entryDate);
+    await localDb.deleteSummary(entryMonth);
+    _selectedMonth = entryMonth;
     await _reloadLocalState();
     notifyListeners();
 
@@ -148,6 +154,7 @@ class LedgerController extends ChangeNotifier {
     );
 
     await localDb.upsertEntry(next);
+    await localDb.deleteSummary(BalanceCalculator.monthKeyFor(next.entryDate));
     await _reloadLocalState();
     notifyListeners();
 
@@ -155,7 +162,13 @@ class LedgerController extends ChangeNotifier {
   }
 
   Future<void> deleteEntry(String id) async {
+    final existing = await localDb.getEntryById(id);
     await localDb.softDeleteEntry(id);
+    if (existing != null) {
+      await localDb.deleteSummary(
+        BalanceCalculator.monthKeyFor(existing.entryDate),
+      );
+    }
     await _reloadLocalState();
     notifyListeners();
 

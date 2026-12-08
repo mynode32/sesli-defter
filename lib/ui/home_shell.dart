@@ -47,6 +47,9 @@ class _HomeShellState extends State<HomeShell> {
           bottomNavigationBar: NavigationBar(
             selectedIndex: _selectedIndex,
             onDestinationSelected: (idx) {
+              if (idx != 2) {
+                widget.voiceEngine.stopSpeaking();
+              }
               setState(() => _selectedIndex = idx);
             },
             destinations: const [

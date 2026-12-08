@@ -21,6 +21,9 @@ class InMemoryLocalDbService extends LocalDbService {
   Future<void> init() async {}
 
   @override
+  Future<String> getOrCreateOwnerId() async => 'test-device-owner';
+
+  @override
   Future<List<LedgerEntry>> getAllEntries({bool includeDeleted = false}) async {
     final list = _entries.values
         .where((e) => includeDeleted || !e.isDeleted)
@@ -84,6 +87,11 @@ class InMemoryLocalDbService extends LocalDbService {
   @override
   Future<void> saveSummary(MonthlySummary summary) async {
     _summaries[summary.monthKey] = summary;
+  }
+
+  @override
+  Future<void> deleteSummary(String monthKey) async {
+    _summaries.remove(monthKey);
   }
 
   @override

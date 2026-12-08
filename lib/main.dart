@@ -15,6 +15,7 @@ Future<void> main() async {
 
   final config = AppConfig.fromEnvironment();
   final localDb = LocalDbService();
+  await localDb.init();
   final syncService = SupabaseSyncService(config: config, localDb: localDb);
   final summaryService = EvrenSummaryService(config: config);
   final controller = LedgerController(

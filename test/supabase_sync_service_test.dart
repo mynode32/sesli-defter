@@ -35,9 +35,11 @@ void main() {
   });
 
   test('pushes pending local entries and pulls newer remote entries', () async {
+    final ownerId = await db.getOrCreateOwnerId();
     final now = DateTime.utc(2026, 12, 8, 10, 0);
     final localEntry = LedgerEntry(
       id: '11111111-1111-4111-8111-111111111111',
+      ownerId: ownerId,
       type: EntryType.receivable,
       amount: 6000,
       personName: 'Mehmet',
@@ -63,6 +65,7 @@ void main() {
           jsonEncode([
             {
               'id': '22222222-2222-4222-8222-222222222222',
+              'owner_id': ownerId,
               'type': 'income',
               'amount': 2000,
               'person_name': 'Mehmet',
@@ -76,6 +79,7 @@ void main() {
             }
           ]),
           200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
         );
       }
       return http.Response('[]', 200);
@@ -167,5 +171,77 @@ void main() {
     final stillPending = await db.getPendingEntries();
     expect(stillPending, hasLength(1));
     expect(stillPending.first.amount, 7000);
+  });
+
+  test('isolates push and pull requests strictly to this device owner_id',
+      () async {
+    final ownerId = await db.getOrCreateOwnerId();
+    final now = DateTime.utc(2026, 12, 8, 10, 0);
+    await db.upsertEntry(
+      LedgerEntry(
+        id: '55555555-5555-4555-8555-555555555555',
+        ownerId: ownerId,
+        type: EntryType.income,
+        amount: 1000,
+        note: 'Kendi kaydım',
+        entryDate: now,
+        createdAt: now,
+        updatedAt: now,
+        syncStatus: SyncStatus.pending,
+      ),
+    );
+
+    String? pulledQuery;
+    List<dynamic>? pushedBody;
+
+    final mockClient = MockClient((request) async {
+      if (request.method == 'POST') {
+        pushedBody = jsonDecode(request.body) as List<dynamic>;
+        return http.Response('[]', 201);
+      }
+      if (request.method == 'GET') {
+        pulledQuery = request.url.query;
+        // Simulate server returning only rows matching owner_id=eq.<ownerId>,
+        // plus verify client ignores any stray row belonging to another owner.
+        return http.Response(
+          jsonEncode([
+            {
+              'id': '66666666-6666-4666-8666-666666666666',
+              'owner_id': 'another-device-id',
+              'type': 'expense',
+              'amount': 9999,
+              'person_name': 'Başkası',
+              'person_key': 'baskasi',
+              'note': 'Elemanın kaydı',
+              'raw_transcript': null,
+              'entry_date': '2026-12-08T12:00:00Z',
+              'created_at': '2026-12-08T12:00:00Z',
+              'updated_at': '2026-12-08T12:00:00Z',
+              'is_deleted': false,
+            }
+          ]),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return http.Response('[]', 200);
+    });
+
+    final sync = SupabaseSyncService(
+      config: config,
+      localDb: db,
+      httpClient: mockClient,
+    );
+
+    final res = await sync.syncNow();
+    expect(res.succeeded, isTrue);
+    expect(pushedBody, isNotNull);
+    expect((pushedBody!.first as Map<String, dynamic>)['owner_id'], ownerId);
+    expect(pulledQuery, contains('owner_id=eq.$ownerId'));
+
+    // Stray row from another owner must NOT be merged into this device's DB
+    final localEntries = await db.getAllEntries();
+    expect(localEntries, hasLength(1));
+    expect(localEntries.first.id, '55555555-5555-4555-8555-555555555555');
   });
 }

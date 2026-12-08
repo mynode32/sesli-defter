@@ -20,6 +20,7 @@ void main() {
     final now = DateTime.utc(2026, 12, 8, 10, 30);
     final entry = LedgerEntry(
       id: '11111111-1111-4111-8111-111111111111',
+      ownerId: 'device-baba',
       type: EntryType.receivable,
       amount: 6000,
       personName: 'Mehmet',
@@ -35,12 +36,14 @@ void main() {
 
     final fromLocal = LedgerEntry.fromLocalMap(entry.toLocalMap());
     expect(fromLocal.id, entry.id);
+    expect(fromLocal.ownerId, 'device-baba');
     expect(fromLocal.type, EntryType.receivable);
     expect(fromLocal.amount, 6000);
     expect(fromLocal.syncStatus, SyncStatus.pending);
     expect(fromLocal.isDeleted, isFalse);
 
     final fromRemote = LedgerEntry.fromRemoteJson(entry.toRemoteJson());
+    expect(fromRemote.ownerId, 'device-baba');
     expect(fromRemote.personName, 'Mehmet');
     expect(fromRemote.personKey, 'mehmet');
     expect(fromRemote.syncStatus, SyncStatus.synced);

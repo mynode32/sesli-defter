@@ -70,4 +70,11 @@ void main() {
     expect(loaded, isNotNull);
     expect(loaded!.summaryText, 'Aralık özeti');
   });
+
+  test('generates and persists a stable device ownerId', () async {
+    final first = await db.getOrCreateOwnerId();
+    final second = await db.getOrCreateOwnerId();
+    expect(first, isNotEmpty);
+    expect(second, first);
+  });
 }

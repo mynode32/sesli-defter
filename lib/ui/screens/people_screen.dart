@@ -146,7 +146,10 @@ class PeopleScreen extends StatelessWidget {
                                   note: '${fresh.displayName} tahsilat',
                                 ),
                                 icon: const Icon(Icons.payments_outlined),
-                                label: const Text('Tahsilat Ekle'),
+                                label: const FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text('Tahsilat Ekle'),
+                                ),
                               ),
                             ),
                           if (fresh.remainingReceivable > 0 &&
@@ -166,7 +169,10 @@ class PeopleScreen extends StatelessWidget {
                                   note: '${fresh.displayName} ödeme',
                                 ),
                                 icon: const Icon(Icons.outbox_rounded),
-                                label: const Text('Ödeme Yap'),
+                                label: const FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text('Ödeme Yap'),
+                                ),
                               ),
                             ),
                         ],
@@ -230,6 +236,18 @@ class PeopleScreen extends StatelessWidget {
       personName: res.personName,
       note: res.note,
     );
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Kaydedildi: ${res.type.label} • ${formatTurkishCurrency(res.amount)}',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          ),
+          backgroundColor: AppTheme.primaryGreen,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   Future<void> _editEntry(BuildContext context, LedgerEntry entry) async {

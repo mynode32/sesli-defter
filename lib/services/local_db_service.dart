@@ -2,6 +2,7 @@ import 'package:path/path.dart' as p;
 import 'package:sesli_defter/models/ledger_entry.dart';
 import 'package:sesli_defter/models/monthly_summary.dart';
 import 'package:sqflite/sqflite.dart';
+import 'package:uuid/uuid.dart';
 
 class LocalDbService {
   LocalDbService({
@@ -11,7 +12,9 @@ class LocalDbService {
 
   final DatabaseFactory? _factoryOverride;
   final bool inMemory;
+  final Uuid _uuid = const Uuid();
   Database? _db;
+  String? _cachedOwnerId;
 
   Future<void> init() async {
     if (_db != null) return;
@@ -28,11 +31,12 @@ class LocalDbService {
     _db = await factory.openDatabase(
       dbPath,
       options: OpenDatabaseOptions(
-        version: 1,
+        version: 2,
         onCreate: (db, version) async {
           await db.execute('''
             CREATE TABLE ledger_entries (
               id TEXT PRIMARY KEY,
+              owner_id TEXT NOT NULL DEFAULT 'default',
               type TEXT NOT NULL,
               amount REAL NOT NULL,
               person_name TEXT,
@@ -60,6 +64,25 @@ class LocalDbService {
               generated_at TEXT NOT NULL
             )
           ''');
+          await db.execute('''
+            CREATE TABLE app_meta (
+              key TEXT PRIMARY KEY,
+              value TEXT NOT NULL
+            )
+          ''');
+        },
+        onUpgrade: (db, oldVersion, newVersion) async {
+          if (oldVersion < 2) {
+            await db.execute(
+              "ALTER TABLE ledger_entries ADD COLUMN owner_id TEXT NOT NULL DEFAULT 'default'",
+            );
+            await db.execute('''
+              CREATE TABLE IF NOT EXISTS app_meta (
+                key TEXT PRIMARY KEY,
+                value TEXT NOT NULL
+              )
+            ''');
+          }
         },
       ),
     );
@@ -71,6 +94,39 @@ class LocalDbService {
       throw StateError('LocalDbService.init() must be called before use.');
     }
     return db;
+  }
+
+  Future<String> getOrCreateOwnerId() async {
+    if (_cachedOwnerId != null) return _cachedOwnerId!;
+
+    final rows = await _database.query(
+      'app_meta',
+      where: 'key = ?',
+      whereArgs: ['owner_id'],
+      limit: 1,
+    );
+    if (rows.isNotEmpty) {
+      final existing = rows.first['value'] as String;
+      if (existing.trim().isNotEmpty) {
+        _cachedOwnerId = existing;
+        return existing;
+      }
+    }
+
+    final generated = _uuid.v4();
+    await _database.insert(
+      'app_meta',
+      {'key': 'owner_id', 'value': generated},
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+    // Migrate any pre-existing v1 entries on this device to this owner_id
+    await _database.update(
+      'ledger_entries',
+      {'owner_id': generated, 'sync_status': SyncStatus.pending.dbValue},
+      where: "owner_id = 'default'",
+    );
+    _cachedOwnerId = generated;
+    return generated;
   }
 
   Future<List<LedgerEntry>> getAllEntries({bool includeDeleted = false}) async {
@@ -164,8 +220,17 @@ class LocalDbService {
     );
   }
 
+  Future<void> deleteSummary(String monthKey) async {
+    await _database.delete(
+      'monthly_summaries',
+      where: 'month_key = ?',
+      whereArgs: [monthKey],
+    );
+  }
+
   Future<void> close() async {
     await _db?.close();
     _db = null;
+    _cachedOwnerId = null;
   }
 }

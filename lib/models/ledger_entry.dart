@@ -138,6 +138,7 @@ class LedgerEntry {
     required this.entryDate,
     required this.createdAt,
     required this.updatedAt,
+    this.ownerId = 'default',
     this.personName,
     this.personKey,
     this.rawTranscript,
@@ -146,6 +147,7 @@ class LedgerEntry {
   });
 
   final String id;
+  final String ownerId;
   final EntryType type;
   final double amount;
   final String? personName;
@@ -160,6 +162,7 @@ class LedgerEntry {
 
   LedgerEntry copyWith({
     String? id,
+    String? ownerId,
     EntryType? type,
     double? amount,
     String? personName,
@@ -182,6 +185,7 @@ class LedgerEntry {
                 : null));
     return LedgerEntry(
       id: id ?? this.id,
+      ownerId: ownerId ?? this.ownerId,
       type: type ?? this.type,
       amount: amount ?? this.amount,
       personName: nextPersonName,
@@ -199,6 +203,7 @@ class LedgerEntry {
   Map<String, Object?> toLocalMap() {
     return {
       'id': id,
+      'owner_id': ownerId,
       'type': type.dbValue,
       'amount': amount,
       'person_name': personName,
@@ -218,6 +223,7 @@ class LedgerEntry {
     final rawKey = map['person_key'] as String?;
     return LedgerEntry(
       id: map['id']! as String,
+      ownerId: (map['owner_id'] as String?) ?? 'default',
       type: EntryType.fromDbValue(map['type']! as String),
       amount: (map['amount']! as num).toDouble(),
       personName: rawPerson,
@@ -238,6 +244,7 @@ class LedgerEntry {
   Map<String, Object?> toRemoteJson() {
     return {
       'id': id,
+      'owner_id': ownerId,
       'type': type.dbValue,
       'amount': amount,
       'person_name': personName,
@@ -261,6 +268,7 @@ class LedgerEntry {
 
     return LedgerEntry(
       id: json['id'] as String,
+      ownerId: (json['owner_id'] as String?) ?? 'default',
       type: EntryType.fromDbValue(json['type'] as String),
       amount: parsedAmount,
       personName: rawPerson,
